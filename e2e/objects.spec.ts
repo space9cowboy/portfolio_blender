@@ -81,51 +81,45 @@ test.describe('objets de la pièce', () => {
         await page.mouse.click(point.x, point.y)
         await app.expectPanelClosed()
       })
+
+      // Un test par objet (et non une boucle sur toute la pièce) : chaque transition caméra a
+      // son propre budget de temps, qui ne dépend pas du nombre d'objets de objects.ts.
+      test('la caméra zoome sur l’objet puis revient à la vue d’ensemble', async ({ app }) => {
+        test.skip(!(await app.hasTestApi()), 'sonde de test absente (build de production)')
+        const overview = await app.settledCamera()
+
+        await app.activateObject(config.id)
+        await app.expectPanelOpen(config)
+        expect(await app.selectedId()).toBe(config.id)
+        if (config.camera) {
+          await expect.poll(async () => (await app.camera()).zoom).toBeGreaterThan(overview.zoom)
+        }
+        await app.settledCamera()
+
+        await app.page.keyboard.press('Escape')
+        await app.expectPanelClosed()
+        await expect.poll(async () => (await app.camera()).zoom).toBeCloseTo(overview.zoom, 3)
+        const back = await app.settledCamera()
+        expect(back.position[0]).toBeCloseTo(overview.position[0], 3)
+        expect(back.position[1]).toBeCloseTo(overview.position[1], 3)
+        expect(back.position[2]).toBeCloseTo(overview.position[2], 3)
+      })
+
+      test('le clic 3D ouvre le même panneau que la navigation', async ({ app, page }) => {
+        test.skip(!(await app.hasTestApi()), 'sonde de test absente (build de production)')
+        await app.settledCamera()
+
+        const point = await app.project(config.id)
+        expect(point, `${config.id} doit être dans le champ`).not.toBeNull()
+        if (!point) return
+        // Le centre de l'objet doit être atteignable (pas masqué par un autre objet interactif).
+        expect(await app.pick(point), `centre de ${config.id}`).toBe(config.id)
+
+        await page.mouse.click(point.x, point.y)
+        await app.expectPanelOpen(config)
+        await page.keyboard.press('Escape')
+        await app.expectPanelClosed()
+      })
     })
   }
-
-  test('la caméra zoome sur l’objet sélectionné puis revient', async ({ app }) => {
-    test.skip(!(await app.hasTestApi()), 'sonde de test absente (build de production)')
-    const overview = await app.settledCamera()
-
-    for (const config of PANEL_OBJECTS) {
-      await app.activateObject(config.id)
-      await app.expectPanelOpen(config)
-      expect(await app.selectedId()).toBe(config.id)
-      if (config.camera) {
-        await expect.poll(async () => (await app.camera()).zoom).toBeGreaterThan(overview.zoom)
-      }
-      await app.settledCamera()
-
-      await app.page.keyboard.press('Escape')
-      await app.expectPanelClosed()
-      await expect.poll(async () => (await app.camera()).zoom).toBeCloseTo(overview.zoom, 3)
-      const back = await app.settledCamera()
-      expect(back.position[0]).toBeCloseTo(overview.position[0], 3)
-      expect(back.position[1]).toBeCloseTo(overview.position[1], 3)
-      expect(back.position[2]).toBeCloseTo(overview.position[2], 3)
-    }
-  })
-
-  test('le clic 3D sur chaque objet ouvre le même panneau que la navigation', async ({
-    app,
-    page,
-  }) => {
-    test.skip(!(await app.hasTestApi()), 'sonde de test absente (build de production)')
-    await app.settledCamera()
-
-    for (const config of PANEL_OBJECTS) {
-      const point = await app.project(config.id)
-      expect(point, `${config.id} doit être dans le champ`).not.toBeNull()
-      if (!point) continue
-      // Le centre de l'objet doit être atteignable (pas masqué par un autre objet interactif).
-      expect(await app.pick(point), `centre de ${config.id}`).toBe(config.id)
-
-      await page.mouse.click(point.x, point.y)
-      await app.expectPanelOpen(config)
-      await page.keyboard.press('Escape')
-      await app.expectPanelClosed()
-      await app.settledCamera()
-    }
-  })
 })

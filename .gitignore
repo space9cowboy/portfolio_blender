@@ -1,0 +1,28 @@
+# Dépendances / build
+node_modules
+dist
+dist-ssr
+*.local
+*.tsbuildinfo
+
+# Secrets et variables d'environnement (seul l'exemple est versionné)
+.env
+.env.*
+!.env.example
+
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Éditeurs / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.sw?
+
+# Fichiers Blender de travail (garder les .blend hors du repo ou via Git LFS)
+*.blend1

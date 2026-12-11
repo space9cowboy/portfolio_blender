@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+# Un nouveau push annule le run en cours sur la même branche / PR.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pas de pnpm interactif ni de message « Update available » dans les logs.
+  npm_config_update_notifier: 'false'
+
+jobs:
+  quality:
+    name: Lint, format, types, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Node de l'image Docker = .nvmrc
+        run: |
+          dockerfile=$(sed -n 's/^ARG NODE_VERSION=//p' Dockerfile)
+          nvmrc=$(tr -d '[:space:]' < .nvmrc)
+          if [ "$dockerfile" != "$nvmrc" ]; then
+            echo "::error file=Dockerfile::NODE_VERSION=$dockerfile différent de .nvmrc ($nvmrc)"
+            exit 1
+          fi
+
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm build
+
+      - name: Aucune sonde de test dans le build de production
+        run: |
+          if grep -rlE '__PORTFOLIO_TEST__|TestProbe' dist/; then
+            echo "::error::La sonde de test (src/testing) est embarquée dans dist/"
+            exit 1
+          fi
+
+  e2e:
+    name: E2E (serveur de dev)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+
+      - name: Tests Playwright
+        run: pnpm test:e2e
+
+      - name: Rapport Playwright
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-dev
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  docker:
+    name: Image Docker + E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build de l'image (cache GitHub Actions)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: portfolio-3d:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Taille de l'image
+        run: docker image ls portfolio-3d:ci --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+
+      - name: Démarrer le conteneur et attendre le healthcheck
+        run: |
+          docker run --detach --name portfolio --publish 8080:8080 \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+            portfolio-3d:ci
+          for _ in $(seq 1 30); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' portfolio)
+            echo "healthcheck : $status"
+            [ "$status" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs portfolio
+          exit 1
+
+      - name: /healthz répond 200
+        run: curl --fail --silent --show-error http://localhost:8080/healthz
+
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+
+      - name: Tests Playwright contre l'image
+        run: pnpm test:e2e
+        env:
+          BASE_URL: http://localhost:8080
+
+      - name: Logs du conteneur
+        if: failure()
+        run: docker logs portfolio || true
+
+      - name: Rapport Playwright
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-docker
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

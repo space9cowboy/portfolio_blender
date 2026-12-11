@@ -16,6 +16,7 @@ FROM node:${NODE_VERSION}-alpine AS build
 # version de pnpm déclarée dans package.json (champ packageManager).
 ARG COREPACK_VERSION=0.37.0
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    npm_config_update_notifier=false \
     PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
 RUN npm install --global --no-fund --no-audit "corepack@${COREPACK_VERSION}" \
@@ -49,5 +50,6 @@ COPY --from=build /app/dist /usr/share/nginx/html
 USER 101
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+# start-interval : sondes rapprochées au démarrage (Docker ≥ 25), puis toutes les 30 s.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --start-interval=2s --retries=3 \
     CMD wget -q --spider http://127.0.0.1:8080/healthz || exit 1

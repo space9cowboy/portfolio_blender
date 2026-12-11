@@ -1,0 +1,20 @@
+name: Setup Node + pnpm
+description: >
+  Installe pnpm (version du champ packageManager), Node (version de .nvmrc) avec le cache du
+  store pnpm, puis les dépendances (lockfile figé).
+
+runs:
+  using: composite
+  steps:
+    - name: Installer pnpm (packageManager de package.json)
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - name: Installer Node (.nvmrc) avec cache pnpm
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - name: Installer les dépendances
+      shell: bash
+      run: pnpm install --frozen-lockfile

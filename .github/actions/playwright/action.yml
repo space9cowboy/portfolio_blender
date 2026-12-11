@@ -1,0 +1,30 @@
+name: Setup Playwright
+description: >
+  Installe Chromium pour Playwright (navigateur mis en cache par version de Playwright) et ses
+  dépendances système. À appeler après .github/actions/setup.
+
+runs:
+  using: composite
+  steps:
+    - name: Version de Playwright
+      id: version
+      shell: bash
+      run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+    - name: Cache des navigateurs
+      id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.version.outputs.version }}
+
+    # --no-shell : la config utilise channel 'chromium' (nouveau headless), pas le headless shell.
+    - name: Installer Chromium et ses dépendances système
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm exec playwright install --with-deps --no-shell chromium
+
+    - name: Installer les dépendances système (navigateur en cache)
+      if: steps.cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: pnpm exec playwright install-deps chromium

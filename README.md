@@ -4,13 +4,24 @@ Portfolio sous forme de pièce 3D en vue isométrique (palette blanc / bois clai
 Chaque objet de la pièce est cliquable et ouvre une section du portfolio.
 
 Stack : Vite · React 19 · TypeScript (strict) · three.js · React Three Fiber · drei ·
-@react-three/postprocessing · zustand · GSAP · i18next · ESLint · Prettier · pnpm.
+@react-three/postprocessing · zustand · GSAP · i18next · ESLint · Prettier · pnpm ·
+Playwright · Docker (Nginx) · GitHub Actions · Dokploy.
 
 ---
 
 ## Installation
 
-Prérequis : **Node.js ≥ 22.12** et **pnpm 11** (`corepack enable` active la version déclarée dans `package.json`).
+Prérequis :
+
+- **Node.js 26.15** (LTS) : la version exacte est dans [`.nvmrc`](.nvmrc) ; c'est aussi celle de
+  la CI et de l'image Docker (`nvm use` ou `fnm use` la sélectionnent) ;
+- **pnpm 11** : la version exacte est dans le champ `packageManager` de `package.json`.
+  Node ≥ 25 n'embarque plus corepack, installez-le une fois :
+
+  ```bash
+  npm install --global corepack
+  corepack enable pnpm
+  ```
 
 ```bash
 pnpm install
@@ -21,15 +32,21 @@ Le site est servi sur http://localhost:5173.
 
 ## Commandes
 
-| Commande            | Rôle                                                     |
-| ------------------- | -------------------------------------------------------- |
-| `pnpm dev`          | Serveur de développement (rechargement à chaud)          |
-| `pnpm build`        | Vérification TypeScript puis build statique dans `dist/` |
-| `pnpm preview`      | Sert `dist/` localement pour tester le build             |
-| `pnpm typecheck`    | Vérification TypeScript seule                            |
-| `pnpm lint`         | ESLint (0 warning toléré)                                |
-| `pnpm format`       | Formate tout le projet avec Prettier                     |
-| `pnpm format:check` | Vérifie le formatage (CI)                                |
+| Commande                  | Rôle                                                           |
+| ------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                | Serveur de développement (rechargement à chaud)                |
+| `pnpm build`              | Vérification TypeScript puis build statique dans `dist/`       |
+| `pnpm preview`            | Sert `dist/` localement pour tester le build                   |
+| `pnpm typecheck`          | Vérification TypeScript seule                                  |
+| `pnpm lint`               | ESLint (0 warning toléré)                                      |
+| `pnpm format`             | Formate tout le projet avec Prettier                           |
+| `pnpm format:check`       | Vérifie le formatage (CI)                                      |
+| `pnpm docker:up`          | Build l'image Docker et la lance sur http://localhost:8080     |
+| `pnpm docker:down`        | Arrête le conteneur                                            |
+| `pnpm test:e2e`           | Tests Playwright (lance le serveur de dev tout seul)           |
+| `pnpm test:e2e:ui`        | Tests Playwright en mode interactif                            |
+| `pnpm test:e2e:docker`    | Build + lance l'image, exécute les tests contre elle, l'arrête |
+| `pnpm test:e2e:update-ui` | Régénère les captures de référence de l'interface              |
 
 ## Structure
 
@@ -53,12 +70,22 @@ src/
 │   └── effects/        ← contour au survol, bloom, tone mapping
 ├── store/useAppStore.ts← zustand : sélection, survol, thème, langue (persistés)
 ├── i18n/               ← i18next (chaînes UI issues de content.ts), détection de langue
+├── testing/            ← sonde window.__PORTFOLIO_TEST__ (dev uniquement, pour les tests)
 └── ui/                 ← overlay HTML : panneaux, sélecteur de langue, jour/nuit…
 public/
 ├── models/             ← GLB exportés de Blender
 └── textures/           ← lightmaps (jour / nuit)
-deploy/
-└── nginx.conf          ← exemple de configuration Nginx
+e2e/                    ← tests Playwright (+ captures de référence de l'interface)
+docker/
+├── nginx.conf          ← Nginx du conteneur : cache, gzip, MIME, fallback SPA, /healthz
+└── security-headers.conf ← CSP et en-têtes de sécurité
+scripts/
+├── test-e2e-docker.sh  ← pnpm test:e2e:docker
+└── dokploy-deploy.sh   ← appel de l'API Dokploy (utilisé par la CI)
+.github/
+├── actions/            ← étapes communes (Node + pnpm, Playwright)
+└── workflows/          ← ci.yml (qualité, tests, image), deploy.yml (Dokploy)
+Dockerfile, docker-compose.yml, .dockerignore, .nvmrc, playwright.config.ts
 ```
 
 Règle d'architecture : **aucun contenu dans les composants 3D**. Les textes viennent de
@@ -134,7 +161,8 @@ fournis par three.js et embarqués par Vite dans `dist/assets/` (pas de CDN).
 
 ### Après avoir remplacé un GLB en production
 
-Nginx met `/models` et `/textures` en cache un an. Incrémentez `ASSET_VERSION` dans
+Le Nginx du conteneur ([`docker/nginx.conf`](docker/nginx.conf)) met `/models` et `/textures`
+en cache un an. Incrémentez `ASSET_VERSION` dans
 [`src/config/scene.ts`](src/config/scene.ts) : les URLs changent (`room.glb?v=2`) et les
 visiteurs téléchargent la nouvelle version.
 
@@ -172,6 +200,216 @@ entièrement de 375 px à 2560 px de large et quel que soit le ratio. Constantes
 - dans `objects.ts`, `camera.frame` (taille en mètres de la zone cadrée) et `camera.direction`
   de chaque objet.
 
-## Déploiement
+## Image Docker
 
-Le déploiement par rsync a été retiré : le site sera livré sous forme d'image Docker.
+Le site est livré sous forme d'image Docker ([`Dockerfile`](Dockerfile), multi-stage) :
+
+1. **build** : `node:26.15.0-alpine`, pnpm via corepack, `pnpm install --frozen-lockfile`,
+   `pnpm build`, puis pré-compression gzip des fichiers de `dist/` ;
+2. **runtime** : `nginxinc/nginx-unprivileged:alpine-slim`, utilisateur non root (uid 101),
+   qui sert uniquement `dist/` sur le port **8080**.
+
+Taille de l'image : **≈ 37 Mo** (≈ 11 Mo compressée), dont ≈ 3,3 Mo pour le site.
+
+```bash
+pnpm docker:up      # build + lancement, attend que le healthcheck soit vert
+open http://localhost:8080
+curl http://localhost:8080/healthz   # → ok
+pnpm docker:down
+```
+
+Le port local se change avec `PORT=9000 pnpm docker:up` (ou `PORT` dans `.env`, cf.
+[`.env.example`](.env.example)). Sans pnpm : `docker build -t portfolio-3d .` puis
+`docker run --rm -p 8080:8080 portfolio-3d`.
+
+Ce que fait le Nginx du conteneur ([`docker/nginx.conf`](docker/nginx.conf)) :
+
+| Chemin                             | Cache-Control                         |
+| ---------------------------------- | ------------------------------------- |
+| `/assets/*` (JS, CSS, WASM hashés) | `public, max-age=31536000, immutable` |
+| `/models/*`, `/textures/*`         | `public, max-age=31536000, immutable` |
+| `index.html` et routes SPA         | `no-cache`                            |
+| images, polices, favicon           | 7 jours                               |
+| `/healthz` (répond `ok`, code 200) | `no-store`                            |
+
+- **Compression : gzip uniquement.** Le module brotli n'existe pas dans l'image Nginx officielle
+  (il faudrait le compiler). Les fichiers sont pré-compressés au build (`gzip_static`) ; si vous
+  voulez du brotli, activez le middleware `compress` de Traefik côté Dokploy.
+- Types MIME ajoutés : `.glb` (`model/gltf-binary`), `.gltf`, `.ktx2` (`image/ktx2`) ; `.wasm`
+  est déjà connu de Nginx.
+- Fallback SPA : toute route inconnue sert `index.html`, mais un fichier absent de `/assets`,
+  `/models` ou `/textures` renvoie bien une 404.
+- En-têtes de sécurité ([`docker/security-headers.conf`](docker/security-headers.conf)) :
+  Content-Security-Policy (tout vient du site lui-même ; `wasm-unsafe-eval` et `blob:` pour les
+  décodeurs Draco / KTX2), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`,
+  `Permissions-Policy`, `Cross-Origin-Opener-Policy`. Si vous ajoutez une ressource externe
+  (police, analytics, iframe…), il faut l'autoriser dans la CSP.
+- Pas de TLS : le HTTPS et le domaine sont gérés par Traefik (Dokploy). HSTS se configure aussi
+  côté Traefik.
+- `HEALTHCHECK` du Dockerfile : `wget` sur `/healthz` toutes les 30 s (toutes les 2 s au
+  démarrage).
+
+## Tests end-to-end (Playwright)
+
+```bash
+pnpm exec playwright install chromium   # une fois
+pnpm test:e2e                           # lance le serveur de dev tout seul
+pnpm test:e2e:ui                        # mode interactif
+pnpm test:e2e:docker                    # build + lance l'image, teste, l'arrête
+BASE_URL=https://portfolio.example.com pnpm test:e2e --grep @smoke   # un site déployé
+```
+
+Deux projets : **desktop-chromium** (1440×900) et **mobile-chromium** (Pixel 7). Traces et
+captures sont gardées en cas d'échec ; le rapport HTML s'ouvre avec
+`pnpm exec playwright show-report`.
+
+- **Cible** : par défaut le serveur Vite (http://localhost:5173) ; avec `BASE_URL`, un serveur
+  déjà démarré (image Docker, staging, production) et aucun serveur n'est lancé.
+- **Pas de clic au pixel dans le WebGL** : chaque objet de `objects.ts` a un bouton dans une
+  navigation HTML ([`SectionNav`](src/ui/SectionNav.tsx)), invisible tant qu'elle n'a pas le
+  focus (Tab depuis le haut de page), qui appelle exactement la même action que le clic 3D. Elle
+  sert aux utilisateurs clavier / lecteurs d'écran et aux tests.
+- **Sélecteurs stables** : `data-testid` sur la navigation (`object-nav-<id>`), le panneau
+  (`content-panel`, avec `data-object-id` et `data-section`), `panel-back`, `theme-toggle`,
+  `language-fr` / `language-en`.
+- **Sonde de test** : en dev uniquement, `window.__PORTFOLIO_TEST__` expose l'objet sélectionné,
+  la caméra, et un raycast identique à celui de R3F. Elle permet de vérifier le zoom caméra et
+  le vrai clic 3D sur chaque objet. Elle n'est pas dans le build de production (la CI le
+  vérifie) : contre l'image Docker, ces tests-là sont ignorés.
+- **Ce qui est testé** : chargement sans erreur console (seul l'avertissement
+  `THREE.Clock: This module has been deprecated`, émis par une dépendance, est toléré) ; pour
+  chaque objet : bonne section, fermeture par Retour, Échap et clic dans le vide ; jour/nuit et
+  FR/EN persistés après rechargement ; détection de la langue du navigateur ; panneau plein
+  écran sur mobile ; navigation clavier (Tab, Entrée, Échap, retour du focus) ; `/healthz`
+  contre l'image ou un site déployé.
+- **Captures de référence** ([`e2e/ui.visual.spec.ts`](e2e/ui.visual.spec.ts)) : l'interface
+  HTML seule, canvas masqué (la 3D n'est pas comparée au pixel). Le rendu des polices dépend
+  du système : les captures sont par plateforme (seules celles de macOS sont versionnées) et le
+  test est ignoré là où il n'y en a pas, donc en CI. Après une modification voulue de
+  l'interface ou de `content.ts` : `pnpm test:e2e:update-ui`.
+- Les tests tournent avec `prefers-reduced-motion: reduce` (transitions instantanées) et le
+  nouveau mode headless de Chromium (`channel: 'chromium'`).
+
+## Intégration continue (GitHub Actions)
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml), sur chaque pull request vers `main` /
+`develop` et chaque push sur ces branches (un nouveau push annule le run précédent) :
+
+| Job       | Étapes                                                                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality` | `pnpm lint`, `format:check`, `typecheck`, `build` ; vérifie que le Node du Dockerfile = `.nvmrc` et que la sonde de test n'est pas dans `dist/`             |
+| `e2e`     | Playwright contre le serveur de dev (navigateur en cache) ; rapport en artifact si échec                                                                    |
+| `docker`  | build de l'image (cache buildx GitHub Actions), conteneur en lecture seule, `/healthz`, Playwright contre l'image via `BASE_URL` ; rapport et logs si échec |
+
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) se déclenche quand la CI a
+**réussi** sur un **push** :
+
+- `main` → environnement GitHub **production** ;
+- `develop` → environnement GitHub **staging** (ignoré, sans échec, s'il n'est pas configuré).
+
+Étapes : appel de l'API Dokploy (`POST /api/application.deploy`, en-tête `x-api-key`), suivi du
+déploiement jusqu'à la fin du build ([`scripts/dokploy-deploy.sh`](scripts/dokploy-deploy.sh)),
+attente de `/healthz` sur l'URL du site, puis smoke test Playwright (`@smoke`) sur cette URL.
+
+Les actions sont figées par SHA de commit (version en commentaire), les permissions limitées à
+`contents: read`, et Node / pnpm viennent de `.nvmrc` / `packageManager`.
+
+### Secrets et variables GitHub à créer
+
+Dans **Settings → Environments**, créez l'environnement `production` (et `staging` si vous
+utilisez la branche `develop`) :
+
+| Nom                      | Type     | Où                              | Valeur                                                    |
+| ------------------------ | -------- | ------------------------------- | --------------------------------------------------------- |
+| `DOKPLOY_URL`            | secret   | dépôt (ou chaque environnement) | URL du panneau Dokploy, ex. `https://dokploy.example.com` |
+| `DOKPLOY_API_KEY`        | secret   | dépôt (ou chaque environnement) | clé API Dokploy (voir plus bas)                           |
+| `DOKPLOY_APPLICATION_ID` | secret   | chaque environnement            | identifiant de l'application Dokploy de cet environnement |
+| `SITE_URL`               | variable | chaque environnement            | URL publique, ex. `https://portfolio.example.com`         |
+
+Les secrets de dépôt se créent dans **Settings → Secrets and variables → Actions** ; un secret
+d'environnement du même nom les remplace pour cet environnement. Conseil : dans l'environnement
+`production`, limitez les branches autorisées à `main` (**Deployment branches**).
+
+Aucun secret n'est versionné : [`.env.example`](.env.example) ne contient que des exemples.
+
+## Déployer avec Dokploy
+
+Dokploy construit l'image à partir du `Dockerfile` du dépôt et la publie derrière Traefik
+(domaine + HTTPS). C'est la CI qui déclenche chaque déploiement, une fois les tests passés.
+
+### 1. Connecter GitHub (une fois)
+
+Dans Dokploy, menu **Git** → source **Github** → `Create Github App` (nom unique, ex.
+`dokploy-portfolio`), puis `Install` → choisissez ce dépôt → `Install & Authorize`.
+
+### 2. Créer l'application de production
+
+1. **Projects** → créez (ou ouvrez) un projet → **Create Service → Application**, nommée par
+   exemple `portfolio`.
+2. Onglet **General**, section **Provider** : `Github`, le dépôt, la branche **`main`**, Build
+   Path `/`. Enregistrez.
+3. Section **Build Type** : **Dockerfile**, avec :
+   - Dockerfile Path : `Dockerfile`
+   - Docker Context Path : `.`
+   - Docker Build Stage : laisser vide (dernière étape, `runtime`).
+4. **Désactivez l'auto-deploy** : interrupteur **Auto Deploy** de l'onglet General sur off.
+   Sinon Dokploy déploierait chaque push sans attendre la CI. Le déploiement passe alors
+   uniquement par la CI (ou par le bouton **Deploy** de Dokploy).
+5. Onglet **Domains** → **Add Domain** :
+   - Host : `portfolio.example.com` (enregistrement DNS A/AAAA vers le VPS au préalable) ;
+   - Path : `/` ;
+   - **Container Port : `8080`** ;
+   - HTTPS : activé, Certificate Provider : **Let's Encrypt**.
+6. **Healthcheck** : le `HEALTHCHECK` du Dockerfile (`/healthz`) est pris en compte par Docker
+   sans rien configurer. Pour le définir côté Dokploy (onglet **Advanced → Swarm Settings →
+   Health Check**), la doc Dokploy ne donne pas d'exemple ; au format de l'API Docker (durées
+   en nanosecondes), ce serait :
+
+   ```json
+   {
+     "Test": ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"],
+     "Interval": 30000000000,
+     "Timeout": 3000000000,
+     "StartPeriod": 20000000000,
+     "Retries": 3
+   }
+   ```
+
+7. Cliquez sur **Deploy** une première fois et vérifiez `https://portfolio.example.com/healthz`.
+
+### 3. Clé API et identifiant de l'application
+
+- **Clé API** : **Settings → Profile → API/CLI Keys → Generate New Key**. Un compte non admin
+  doit d'abord recevoir le droit de générer des clés. Copiez-la dans le secret
+  `DOKPLOY_API_KEY`.
+- **applicationId** : le moyen documenté par Dokploy est l'API :
+
+  ```bash
+  curl -s "$DOKPLOY_URL/api/project.all" -H "x-api-key: $DOKPLOY_API_KEY" \
+    | jq '.[].environments[].applications[] | {name, applicationId}'
+  ```
+
+  (Il apparaît aussi dans l'URL de la page de l'application dans Dokploy, mais ce n'est pas
+  documenté.) Copiez-le dans le secret `DOKPLOY_APPLICATION_ID` de l'environnement
+  `production`.
+
+Pour tester l'appel à la main (mêmes variables, voir l'en-tête du script) :
+
+```bash
+DOKPLOY_URL=… DOKPLOY_API_KEY=… DOKPLOY_APPLICATION_ID=… bash scripts/dokploy-deploy.sh
+```
+
+### 4. Staging (optionnel)
+
+Même procédure avec une seconde application, par exemple `portfolio-staging` : branche
+**`develop`**, domaine `staging.portfolio.example.com`, auto-deploy désactivé. Dans GitHub,
+créez l'environnement `staging` avec son `DOKPLOY_APPLICATION_ID` et sa variable `SITE_URL`.
+Chaque push sur `develop` qui passe la CI est alors déployé et testé en staging. Tant que cet
+environnement n'est pas configuré, le workflow ignore simplement `develop`.
+
+### Après un déploiement
+
+- Les visiteurs reçoivent le nouvel `index.html` immédiatement (`no-cache`) ; les anciens
+  assets hashés restent valides en cache.
+- Après avoir remplacé un GLB ou une texture, incrémentez `ASSET_VERSION`
+  (voir [plus haut](#après-avoir-remplacé-un-glb-en-production)).

@@ -21,18 +21,15 @@ Le site est servi sur http://localhost:5173.
 
 ## Commandes
 
-| Commande            | Rôle                                                        |
-| ------------------- | ----------------------------------------------------------- |
-| `pnpm dev`          | Serveur de développement (rechargement à chaud)             |
-| `pnpm build`        | Vérification TypeScript puis build statique dans `dist/`    |
-| `pnpm preview`      | Sert `dist/` localement pour tester le build                |
-| `pnpm typecheck`    | Vérification TypeScript seule                               |
-| `pnpm lint`         | ESLint (0 warning toléré)                                   |
-| `pnpm format`       | Formate tout le projet avec Prettier                        |
-| `pnpm format:check` | Vérifie le formatage (CI)                                   |
-| `pnpm deploy:vps`   | Build + envoi sur le VPS (voir [Déploiement](#déploiement)) |
-
-> `pnpm deploy` (sans `:vps`) est une commande interne de pnpm, d'où ce nom.
+| Commande            | Rôle                                                     |
+| ------------------- | -------------------------------------------------------- |
+| `pnpm dev`          | Serveur de développement (rechargement à chaud)          |
+| `pnpm build`        | Vérification TypeScript puis build statique dans `dist/` |
+| `pnpm preview`      | Sert `dist/` localement pour tester le build             |
+| `pnpm typecheck`    | Vérification TypeScript seule                            |
+| `pnpm lint`         | ESLint (0 warning toléré)                                |
+| `pnpm format`       | Formate tout le projet avec Prettier                     |
+| `pnpm format:check` | Vérifie le formatage (CI)                                |
 
 ## Structure
 
@@ -61,8 +58,7 @@ public/
 ├── models/             ← GLB exportés de Blender
 └── textures/           ← lightmaps (jour / nuit)
 deploy/
-├── nginx.conf          ← exemple de configuration Nginx
-└── deploy.sh           ← envoi rsync vers le VPS
+└── nginx.conf          ← exemple de configuration Nginx
 ```
 
 Règle d'architecture : **aucun contenu dans les composants 3D**. Les textes viennent de
@@ -178,28 +174,4 @@ entièrement de 375 px à 2560 px de large et quel que soit le ratio. Constantes
 
 ## Déploiement
 
-### 1. Sur le VPS (une fois)
-
-```bash
-sudo apt install nginx libnginx-mod-http-brotli-filter libnginx-mod-http-brotli-static
-sudo mkdir -p /var/www/portfolio && sudo chown deploy: /var/www/portfolio
-sudo cp nginx.conf /etc/nginx/sites-available/portfolio.conf   # depuis deploy/nginx.conf, adapté
-sudo ln -s /etc/nginx/sites-available/portfolio.conf /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-Certificat HTTPS : voir l'en-tête de [`deploy/nginx.conf`](deploy/nginx.conf) (Certbot).
-La config fournit gzip + brotli, un cache d'un an sur `/assets`, `/models` et `/textures`,
-`index.html` jamais mis en cache et un fallback SPA.
-
-### 2. En local
-
-```bash
-cp .env.example .env    # puis renseignez DEPLOY_HOST, DEPLOY_USER, DEPLOY_PATH…
-pnpm deploy:vps --dry-run
-pnpm deploy:vps
-```
-
-Le script build, puis envoie `dist/` par rsync/SSH en trois temps (assets, puis `index.html`,
-puis suppression des fichiers obsolètes) pour ne jamais servir une page qui référence des fichiers
-absents. `.env` est ignoré par Git : aucune donnée sensible n'est versionnée.
+Le déploiement par rsync a été retiré : le site sera livré sous forme d'image Docker.

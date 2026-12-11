@@ -1,0 +1,43 @@
+# Seuls package.json, le lockfile, les configs de build, src/, public/, index.html et docker/
+# sont utiles au build. Tout le reste est exclu du contexte (plus rapide, pas de fuite).
+
+# Dépendances / builds
+node_modules
+**/node_modules
+dist
+dist-ssr
+*.tsbuildinfo
+
+# Git / CI / éditeurs / OS
+.git
+.gitignore
+.github
+.vscode
+.idea
+.DS_Store
+*.swp
+
+# Tests et rapports Playwright
+e2e
+playwright.config.ts
+playwright-report
+test-results
+blob-report
+playwright/.cache
+playwright/.auth
+
+# Secrets et environnement (seul l'exemple serait inoffensif, mais inutile au build)
+.env
+.env.*
+
+# Docker / docs / divers
+Dockerfile
+.dockerignore
+docker-compose.yml
+compose.yml
+README.md
+*.md
+*.log
+*.blend
+*.blend1
+coverage

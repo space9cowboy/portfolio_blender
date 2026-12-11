@@ -1,0 +1,18 @@
+# Lance l'image de production en local : pnpm docker:up → http://localhost:8080
+# (port modifiable avec PORT=xxxx dans .env ou l'environnement).
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: portfolio-3d:local
+    ports:
+      - '${PORT:-8080}:8080'
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped

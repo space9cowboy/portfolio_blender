@@ -57,6 +57,11 @@ export const RENDER = {
   maxDpr: 2,
   /** Échantillons MSAA du post-processing (0 = désactivé, plus rapide sur mobile). */
   msaaSamples: 4,
+  /**
+   * Rendu WebGL logiciel (sans GPU, cf. effects/softwareRenderer.ts) : le bloom et le MSAA y
+   * font tomber la scène à ~10 images/s en 1440×900. On les coupe ; le contour reste.
+   */
+  software: { bloom: false, msaaSamples: 0 },
 } as const
 
 /** Mise en page UI partagée entre CSS et calcul caméra. */

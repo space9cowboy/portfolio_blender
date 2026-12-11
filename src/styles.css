@@ -497,4 +497,11 @@ a {
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
   }
+
+  /* Pas de transition du tout sur le panneau : même de 0.01ms, une transition de visibility le
+     laisse « hidden » au moment de l'ouverture, et le bouton Retour ne peut pas prendre le focus. */
+  .panel,
+  .panel[data-open='true'] {
+    transition: none !important;
+  }
 }

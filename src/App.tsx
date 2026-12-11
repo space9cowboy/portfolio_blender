@@ -12,7 +12,7 @@ export function App() {
   const { t } = useTranslation()
   return (
     <>
-      <div className="canvas-container">
+      <div className="canvas-container" data-testid="scene">
         <ErrorBoundary fallback={<p className="webgl-error">{t('webglError')}</p>} label="WebGL">
           <Suspense fallback={null}>
             <Experience />

@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b tsconfig.app.json tsconfig.node.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 0",
@@ -17,7 +17,11 @@
     "format:check": "prettier --check .",
     "docker:build": "docker compose build",
     "docker:up": "docker compose up --build --detach --wait",
-    "docker:down": "docker compose down"
+    "docker:down": "docker compose down",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:docker": "bash scripts/test-e2e-docker.sh",
+    "test:e2e:update-ui": "playwright test --grep @visual --update-snapshots=all"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -34,6 +38,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.66.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

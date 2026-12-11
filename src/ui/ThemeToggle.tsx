@@ -11,6 +11,8 @@ export function ThemeToggle() {
     <button
       type="button"
       className="icon-button"
+      data-testid="theme-toggle"
+      data-theme={theme}
       onClick={toggleTheme}
       aria-label={label}
       title={label}

@@ -34,7 +34,10 @@ export function ContentPanel() {
   const { sections } = useContent()
   const selectedId = useAppStore((state) => state.selectedId)
   const clearSelection = useAppStore((state) => state.clearSelection)
+  const panel = useRef<HTMLElement>(null)
   const backButton = useRef<HTMLButtonElement>(null)
+  /** Élément qui avait le focus à l'ouverture (ex. bouton de la navigation clavier). */
+  const returnFocus = useRef<HTMLElement | null>(null)
 
   const [shownId, setShownId] = useState<ObjectId | null>(selectedId)
   if (selectedId !== null && selectedId !== shownId) setShownId(selectedId)
@@ -43,12 +46,31 @@ export function ContentPanel() {
   const open = selectedId !== null && interaction?.type === 'panel'
 
   useEffect(() => {
-    if (open) backButton.current?.focus({ preventScroll: true })
+    if (open) {
+      const active = document.activeElement
+      if (
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        !panel.current?.contains(active)
+      ) {
+        returnFocus.current = active
+      }
+      backButton.current?.focus({ preventScroll: true })
+      return
+    }
+    // Fermeture : le focus revient là où il était (ouverture au clavier), sinon il reste où il est.
+    const target = returnFocus.current
+    returnFocus.current = null
+    if (target?.isConnected) target.focus({ preventScroll: true })
   }, [open, selectedId])
 
   return (
     <aside
+      ref={panel}
       className="panel"
+      data-testid="content-panel"
+      data-object-id={open ? shownId : undefined}
+      data-section={open ? interaction.section : undefined}
       data-open={open}
       inert={!open}
       aria-hidden={!open}
@@ -57,14 +79,20 @@ export function ContentPanel() {
       {interaction?.type === 'panel' && (
         <>
           <div className="panel__bar">
-            <button ref={backButton} type="button" className="back-button" onClick={clearSelection}>
+            <button
+              ref={backButton}
+              type="button"
+              className="back-button"
+              data-testid="panel-back"
+              onClick={clearSelection}
+            >
               <span aria-hidden="true">←</span> {t('back')}
             </button>
             <kbd className="panel__kbd" aria-hidden="true">
               Esc
             </kbd>
           </div>
-          <h2 id="panel-title" className="panel__title">
+          <h2 id="panel-title" className="panel__title" data-testid="panel-title">
             {sections[interaction.section].title}
           </h2>
           <div className="panel__body">

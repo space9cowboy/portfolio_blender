@@ -26,3 +26,9 @@ pnpm-debug.log*
 
 # Fichiers Blender de travail (garder les .blend hors du repo ou via Git LFS)
 *.blend1
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

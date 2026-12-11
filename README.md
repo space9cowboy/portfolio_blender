@@ -289,6 +289,14 @@ captures sont gardées en cas d'échec ; le rapport HTML s'ouvre avec
   l'interface ou de `content.ts` : `pnpm test:e2e:update-ui`.
 - Les tests tournent avec `prefers-reduced-motion: reduce` (transitions instantanées) et le
   nouveau mode headless de Chromium (`channel: 'chromium'`).
+- **Sans GPU** (CI, conteneurs, et visiteurs dont le GPU est sur liste noire), le WebGL est rendu
+  par le processeur (SwiftShader, llvmpipe). La scène le détecte
+  ([`softwareRenderer.ts`](src/scene/effects/softwareRenderer.ts)) et coupe le bloom et le MSAA
+  (`RENDER.software` dans `scene.ts`) : sinon une image coûte ≈ 100 ms en 1440×900 et les tests
+  dépassent leur timeout. Sous Linux, Playwright lance Chromium avec SwiftShader explicite
+  (`--use-angle=swiftshader`), sans quoi il émet « GPU stall due to ReadPixels » sur toute page
+  WebGL. En CI, `globalTimeout` (12 min) arrête Playwright avant le timeout du job, pour que le
+  rapport soit publié.
 
 ## Intégration continue (GitHub Actions)
 

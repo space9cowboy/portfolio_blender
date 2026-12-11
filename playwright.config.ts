@@ -10,6 +10,14 @@ import { defineConfig, devices } from '@playwright/test'
 const baseURL = process.env.BASE_URL ?? 'http://localhost:5173'
 const isCI = Boolean(process.env.CI)
 
+/**
+ * Linux (CI, conteneurs) : pas de GPU, Chromium rend le WebGL avec SwiftShader. Sans ces options,
+ * il y arrive par un repli implicite qui émet « GPU stall due to ReadPixels » dans la console de
+ * n'importe quelle page WebGL (même un canvas vide), ce que les tests comptent comme une erreur.
+ */
+const webglArgs =
+  process.platform === 'linux' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -17,6 +25,9 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   ...(isCI ? { workers: 2 } : {}),
   timeout: 30_000,
+  // En CI, Playwright s'arrête avant le timeout du job GitHub : le run finit en échec (pas
+  // « annulé ») et le rapport HTML est écrit puis publié en artifact.
+  ...(isCI ? { globalTimeout: 12 * 60_000 } : {}),
   expect: { timeout: 10_000 },
   reporter: isCI
     ? [['github'], ['html', { open: 'never' }], ['list']]
@@ -32,6 +43,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
+    launchOptions: { args: webglArgs },
   },
 
   // channel 'chromium' : nouveau mode headless (vrai Chromium). Le « headless shell » par défaut

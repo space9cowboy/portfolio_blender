@@ -116,7 +116,8 @@ export class AppPage {
       })
       .toEqual({ width: viewport?.width, height: viewport?.height })
     if (await this.hasTestApi()) {
-      // En dev : attend quelques frames rendues.
+      // En dev : la sonde est chargée en différé (lazy) ; attend qu'elle soit montée et ait vu
+      // quelques frames, sinon les tests qui en dépendent la croiraient absente.
       await expect
         .poll(() => this.page.evaluate(() => window.__PORTFOLIO_TEST__?.frames ?? 0))
         .toBeGreaterThan(2)
@@ -145,9 +146,14 @@ export class AppPage {
     await expect(this.panel).not.toHaveAttribute('data-object-id')
   }
 
-  /** true si la sonde de test est présente (serveur de dev uniquement). */
+  /**
+   * true si la page vient du serveur de dev Vite, où la sonde de test est toujours montée
+   * (après waitForScene) ; false contre un build de production (image Docker, site déployé).
+   * Se fonde sur le client Vite injecté dans la page, et non sur la présence de la sonde, qui
+   * se charge en différé : la lire trop tôt faisait ignorer des tests au hasard.
+   */
   async hasTestApi(): Promise<boolean> {
-    return this.page.evaluate(() => window.__PORTFOLIO_TEST__ !== undefined)
+    return this.page.evaluate(() => document.querySelector('script[src="/@vite/client"]') !== null)
   }
 
   /** Caméra (sonde de dev uniquement). */

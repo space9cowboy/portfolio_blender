@@ -17,6 +17,7 @@ npm-debug.log*
 pnpm-debug.log*
 
 # Éditeurs / OS
+.claude/
 .vscode/*
 !.vscode/extensions.json
 .idea

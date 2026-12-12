@@ -23,6 +23,8 @@
   --radius: 14px;
   --space: 16px;
   --panel-width: 460px;
+  /* Sélecteur de langue (86px) + écart (8px) + bouton jour / nuit (40px). */
+  --controls-width: 134px;
   --ease: cubic-bezier(0.65, 0, 0.35, 1);
 
   color-scheme: light;
@@ -119,6 +121,8 @@ a {
   position: absolute;
   top: max(var(--space), env(safe-area-inset-top));
   left: max(var(--space), env(safe-area-inset-left));
+  /* S'arrête avant les contrôles : un titre long passe à la ligne au lieu de glisser dessous. */
+  right: calc(max(var(--space), env(safe-area-inset-right)) + var(--controls-width) + var(--space));
   pointer-events: none;
 }
 
@@ -154,6 +158,10 @@ a {
 /* Desktop : les contrôles glissent à gauche du panneau ouvert. */
 :root[data-layout='desktop'] .overlay:has(.panel[data-open='true']) .controls {
   right: calc(var(--panel-width) + 2 * var(--space));
+}
+
+:root[data-layout='desktop'] .overlay:has(.panel[data-open='true']) .header {
+  right: calc(var(--panel-width) + var(--controls-width) + 3 * var(--space));
 }
 
 .segmented {

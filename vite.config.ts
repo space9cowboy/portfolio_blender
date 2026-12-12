@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from 'vite'
  * Expose `virtual:public-assets` : la liste des fichiers présents dans public/models et
  * public/textures. Le code sait ainsi si un GLB / une lightmap existe sans requête réseau
  * (pas de 404 dans la console tant que les assets Blender ne sont pas exportés).
- * En dev, ajouter ou supprimer un fichier recharge la page.
+ * En dev, ajouter, remplacer (ré-export Blender) ou supprimer un fichier recharge la page.
  */
 function publicAssetManifest(): Plugin {
   const virtualId = 'virtual:public-assets'
@@ -43,6 +43,7 @@ function publicAssetManifest(): Plugin {
       }
       server.watcher.add(watchedDirs)
       server.watcher.on('add', onChange)
+      server.watcher.on('change', onChange)
       server.watcher.on('unlink', onChange)
     },
   }
@@ -51,6 +52,10 @@ function publicAssetManifest(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), publicAssetManifest()],
+  server: {
+    // Rapports Playwright : leurs fichiers HTML rechargeaient la page ouverte à la fin des tests.
+    watch: { ignored: ['**/playwright-report/**', '**/test-results/**', '**/blob-report/**'] },
+  },
   build: {
     target: 'es2022',
     // three + R3F pèsent naturellement plus de 500 kB : on relève le seuil d'alerte.

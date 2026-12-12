@@ -95,7 +95,8 @@ export function ContentPanel() {
           <h2 id="panel-title" className="panel__title" data-testid="panel-title">
             {sections[interaction.section].title}
           </h2>
-          <div className="panel__body">
+          {/* key : nouvel élément à chaque objet, donc défilement remis en haut. */}
+          <div key={shownId} className="panel__body" data-testid="panel-body">
             {renderSection(interaction.section, interaction.anchor)}
           </div>
         </>

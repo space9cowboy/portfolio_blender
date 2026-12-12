@@ -15,6 +15,7 @@ export function TestProbe() {
   const camera = useThree((state) => state.camera)
   const scene = useThree((state) => state.scene)
   const canvas = useThree((state) => state.gl.domElement)
+  const setFrameloop = useThree((state) => state.setFrameloop)
   const onFrame = useRef<(() => void) | null>(null)
 
   useEffect(() => {
@@ -69,6 +70,9 @@ export function TestProbe() {
         }
         return best?.id ?? null
       },
+      pauseRendering() {
+        setFrameloop('never')
+      },
     }
 
     // Mise à jour de l'instantané caméra à chaque frame (lu par les tests via le getter).
@@ -91,7 +95,7 @@ export function TestProbe() {
       onFrame.current = null
       delete window.__PORTFOLIO_TEST__
     }
-  }, [camera, scene, canvas])
+  }, [camera, scene, canvas, setFrameloop])
 
   // Priorité par défaut (une priorité > 0 couperait le rendu automatique de R3F) : la sonde est
   // montée après CameraRig, elle lit donc la pose de la frame courante.

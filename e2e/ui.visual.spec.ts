@@ -16,17 +16,17 @@ const screenshotOptions = {
 } as const
 
 test.describe('interface hors canvas', { tag: '@visual' }, () => {
-  test.beforeEach(async ({ app, page }, testInfo) => {
+  test.beforeEach(async ({ app }, testInfo) => {
     const baseline = testInfo.snapshotPath(`${testInfo.title}.png`, { kind: 'screenshot' })
     test.skip(
       !existsSync(baseline) && testInfo.config.updateSnapshots !== 'all',
       `pas de capture de référence pour ${process.platform} (pnpm test:e2e:update-ui)`,
     )
     await app.goto()
-    await page.addStyleTag({ content: '.canvas-container { visibility: hidden !important; }' })
   })
 
-  test('vue-ensemble', async ({ page }) => {
+  test('vue-ensemble', async ({ app, page }) => {
+    await app.hideScene()
     await expect(page).toHaveScreenshot('vue-ensemble.png', screenshotOptions)
   })
 
@@ -35,6 +35,7 @@ test.describe('interface hors canvas', { tag: '@visual' }, () => {
     if (!first) throw new Error('Aucun objet interactif dans objects.ts')
     await app.activateObject(first.id)
     await app.expectPanelOpen(first)
+    await app.hideScene()
     await expect(page).toHaveScreenshot('panneau-ouvert.png', screenshotOptions)
   })
 })

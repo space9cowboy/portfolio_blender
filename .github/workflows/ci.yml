@@ -54,6 +54,13 @@ jobs:
   e2e:
     name: E2E (serveur de dev)
     runs-on: ubuntu-latest
+    # Les captures -linux de e2e/ui.visual.spec.ts sont générées dans cette image (polices
+    # comprises) : scripts/update-linux-snapshots.sh. Chromium y est déjà installé, d'où l'absence
+    # de ./.github/actions/playwright. Le tag suit la version de @playwright/test : à changer
+    # en même temps qu'elle, puis régénérer les captures.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      options: --ipc=host
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,7 +68,6 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
-      - uses: ./.github/actions/playwright
 
       - name: Tests Playwright
         run: pnpm test:e2e
@@ -120,8 +126,10 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/playwright
 
+      # Les captures de l'interface ne valent que dans l'image Playwright (job e2e) : les polices
+      # du runner diffèrent. Le job e2e compare l'interface, celui-ci vérifie l'image servie.
       - name: Tests Playwright contre l'image
-        run: pnpm test:e2e
+        run: pnpm test:e2e --grep-invert @visual
         env:
           BASE_URL: http://localhost:8080
 

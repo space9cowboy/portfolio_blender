@@ -36,6 +36,25 @@ test.describe('jour / nuit', () => {
       await app.goto()
       await expect(app.themeToggle).toHaveAttribute('data-theme', 'night')
     })
+
+    // public/theme-init.js pose le thème avant le premier affichage : sans lui, le fond reste
+    // clair jusqu'au chargement de React. On bloque React pour n'observer que ce script.
+    for (const { saved, expected } of [
+      { saved: null, expected: 'night' },
+      { saved: 'day', expected: 'day' },
+    ]) {
+      test(`thème posé avant React (choix enregistré : ${saved ?? 'aucun'})`, async ({ page }) => {
+        await page.route(/\/src\/main\.tsx|\/assets\/index-.*\.js/, (route) => route.abort())
+        await page.addInitScript(
+          ([key, theme]) => {
+            if (theme) localStorage.setItem(key, JSON.stringify({ state: { theme }, version: 1 }))
+          },
+          [SETTINGS_KEY, saved] as const,
+        )
+        await page.goto('/')
+        await expect(page.locator('html')).toHaveAttribute('data-theme', expected)
+      })
+    }
   })
 })
 

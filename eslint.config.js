@@ -35,6 +35,11 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
+    // Scripts servis tels quels au navigateur.
+    files: ['public/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // Tests Playwright : les fixtures appellent `use(...)`, qui n'est pas un hook React.
     files: ['e2e/**/*.ts', 'playwright.config.ts'],
     rules: {

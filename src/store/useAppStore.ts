@@ -23,6 +23,7 @@ interface AppState {
   setLoading: (loading: AppState['loading']) => void
 }
 
+// Règle et clé localStorage reprises dans public/theme-init.js (thème posé avant React).
 const initialTheme = (): Theme =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
     ? 'night'

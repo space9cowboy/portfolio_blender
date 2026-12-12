@@ -44,3 +44,60 @@ test.describe('desktop', () => {
     await expect(app.themeToggle).toBeVisible()
   })
 })
+
+test.describe('en-tête', () => {
+  // Largeurs : petit mobile, puis desktop étroit (panneau ouvert, les contrôles se décalent).
+  for (const { width, height, panel } of [
+    { width: 375, height: 667, panel: false },
+    { width: 800, height: 600, panel: true },
+  ]) {
+    test(`un titre long ne passe pas sous les contrôles (${width} px)`, async ({ app, page }) => {
+      if (!firstObject) throw new Error('Aucun objet interactif dans objects.ts')
+      await page.setViewportSize({ width, height })
+      await app.goto()
+      if (panel) {
+        await app.activateObject(firstObject.id)
+        await app.expectPanelOpen(firstObject)
+      }
+      const title = page.getByTestId('header-title')
+      await title.evaluate((element) => {
+        element.textContent = 'Développeur front-end et artiste 3D temps réel'
+      })
+      await expect
+        .poll(async () => {
+          const header = await title.boundingBox()
+          const controls = await app.languageSwitcher.boundingBox()
+          return header && controls && header.x + header.width <= controls.x
+        })
+        .toBe(true)
+    })
+  }
+})
+
+test.describe('panneau', () => {
+  test('une nouvelle section s’ouvre en haut, même si la précédente était défilée', async ({
+    app,
+    page,
+  }) => {
+    const projects = PANEL_OBJECTS.find((config) => config.interaction.section === 'projects')
+    const other = PANEL_OBJECTS.find((config) => config.interaction.section === 'hobbies')
+    if (!projects || !other) throw new Error('Sections projects / hobbies absentes de objects.ts')
+    // Téléphone à l'horizontale : les deux sections dépassent de l'écran.
+    await page.setViewportSize({ width: 844, height: 390 })
+    await app.goto()
+    const body = page.getByTestId('panel-body')
+
+    await app.activateObject(other.id)
+    await app.expectPanelOpen(other)
+    await body.evaluate((element) => {
+      element.scrollTo({ top: element.scrollHeight, behavior: 'instant' })
+    })
+    await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    await page.keyboard.press('Escape')
+    await app.expectPanelClosed()
+
+    await app.activateObject(projects.id)
+    await app.expectPanelOpen(projects)
+    expect(await body.evaluate((element) => element.scrollTop)).toBe(0)
+  })
+})

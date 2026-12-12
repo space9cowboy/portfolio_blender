@@ -22,6 +22,12 @@ export interface PortfolioTestApi {
    * avec des handlers comptent, le plus proche gagne), ou null pour un clic « dans le vide ».
    */
   pick: (point: ScreenPoint) => ObjectId | null
+  /**
+   * Arrête la boucle de rendu (frameloop « never ») : plus aucune frame WebGL n'est calculée.
+   * Pour les captures de l'interface seule : sans GPU, le rendu continu de la scène masquée
+   * sature le navigateur et la capture n'obtient pas d'image à jour.
+   */
+  pauseRendering: () => void
 }
 
 export interface CameraSnapshot {

@@ -156,6 +156,29 @@ export class AppPage {
     return this.page.evaluate(() => document.querySelector('script[src="/@vite/client"]') !== null)
   }
 
+  /**
+   * Masque le canvas pour une capture de l'interface seule. En dev, arrête aussi le rendu 3D :
+   * sans GPU, la scène masquée continuait d'être rendue à chaque frame et saturait le
+   * navigateur, au point que la capture recevait une image d'avant le masquage puis plus
+   * aucune. Attend ensuite deux frames peintes, pour que la capture voie le canvas masqué.
+   */
+  async hideScene(): Promise<void> {
+    await this.page.addStyleTag({ content: '.canvas-container { visibility: hidden !important; }' })
+    await this.page.evaluate(() => {
+      window.__PORTFOLIO_TEST__?.pauseRendering()
+    })
+    await this.page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve()
+            })
+          })
+        }),
+    )
+  }
+
   /** Caméra (sonde de dev uniquement). */
   async camera(): Promise<CameraSnapshot> {
     return this.page.evaluate(() => {

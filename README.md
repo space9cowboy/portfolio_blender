@@ -116,7 +116,8 @@ l'élément de même `id` dans la section (utilisé pour les passions).
 ## Ajouter un GLB exporté de Blender
 
 Tant qu'un GLB n'existe pas, chaque objet est remplacé par un cube placeholder. Dès qu'un fichier
-apparaît dans `public/models/`, il est chargé automatiquement (en dev, la page se recharge).
+apparaît dans `public/models/`, il est chargé automatiquement. En dev, la page se recharge aussi
+quand vous réexportez par-dessus un fichier existant.
 
 ### Conventions Blender
 
@@ -151,12 +152,21 @@ Enregistrez dans `public/models/room.glb` (tous les nœuds dans un seul fichier,
 
 ### Optimisation (recommandée)
 
-Avec [glTF-Transform](https://gltf-transform.dev/) (la compression KTX2 nécessite
-[KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases)) :
+Avec [glTF-Transform](https://gltf-transform.dev/) :
 
 ```bash
-npx @gltf-transform/cli optimize export.glb public/models/room.glb --compress draco --texture-compress ktx2
+npx @gltf-transform/cli optimize export.glb public/models/room.glb \
+  --flatten false --join false --instance false --palette false \
+  --compress draco --texture-compress webp
 ```
+
+**Gardez les quatre options à `false`** : par défaut, `optimize` fusionne les meshes et les
+matériaux. Les nœuds `int_*` et les matériaux `emit_*` disparaîtraient, et les objets
+redeviendraient des placeholders (un avertissement `[ModelNode]` dans la console les liste).
+
+Pour des textures plus légères en mémoire GPU, remplacez `webp` par `ktx2` ; il faut d'abord
+installer [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases), sans quoi la
+commande échoue.
 
 Le chargeur gère **Draco**, **Meshopt** et les textures **KTX2** ; les décodeurs WASM sont
 fournis par three.js et embarqués par Vite dans `dist/assets/` (pas de CDN).

@@ -32,21 +32,22 @@ Le site est servi sur http://localhost:5173.
 
 ## Commandes
 
-| Commande                  | Rôle                                                           |
-| ------------------------- | -------------------------------------------------------------- |
-| `pnpm dev`                | Serveur de développement (rechargement à chaud)                |
-| `pnpm build`              | Vérification TypeScript puis build statique dans `dist/`       |
-| `pnpm preview`            | Sert `dist/` localement pour tester le build                   |
-| `pnpm typecheck`          | Vérification TypeScript seule                                  |
-| `pnpm lint`               | ESLint (0 warning toléré)                                      |
-| `pnpm format`             | Formate tout le projet avec Prettier                           |
-| `pnpm format:check`       | Vérifie le formatage (CI)                                      |
-| `pnpm docker:up`          | Build l'image Docker et la lance sur http://localhost:8080     |
-| `pnpm docker:down`        | Arrête le conteneur                                            |
-| `pnpm test:e2e`           | Tests Playwright (lance le serveur de dev tout seul)           |
-| `pnpm test:e2e:ui`        | Tests Playwright en mode interactif                            |
-| `pnpm test:e2e:docker`    | Build + lance l'image, exécute les tests contre elle, l'arrête |
-| `pnpm test:e2e:update-ui` | Régénère les captures de référence de l'interface              |
+| Commande                        | Rôle                                                           |
+| ------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                      | Serveur de développement (rechargement à chaud)                |
+| `pnpm build`                    | Vérification TypeScript puis build statique dans `dist/`       |
+| `pnpm preview`                  | Sert `dist/` localement pour tester le build                   |
+| `pnpm typecheck`                | Vérification TypeScript seule                                  |
+| `pnpm lint`                     | ESLint (0 warning toléré)                                      |
+| `pnpm format`                   | Formate tout le projet avec Prettier                           |
+| `pnpm format:check`             | Vérifie le formatage (CI)                                      |
+| `pnpm docker:up`                | Build l'image Docker et la lance sur http://localhost:8080     |
+| `pnpm docker:down`              | Arrête le conteneur                                            |
+| `pnpm test:e2e`                 | Tests Playwright (lance le serveur de dev tout seul)           |
+| `pnpm test:e2e:ui`              | Tests Playwright en mode interactif                            |
+| `pnpm test:e2e:docker`          | Build + lance l'image, exécute les tests contre elle, l'arrête |
+| `pnpm test:e2e:update-ui`       | Régénère les captures de référence de l'interface              |
+| `pnpm test:e2e:update-ui:linux` | Idem pour Linux, dans l'image Playwright de la CI (Docker)     |
 
 ## Structure
 
@@ -81,6 +82,7 @@ docker/
 └── security-headers.conf ← CSP et en-têtes de sécurité
 scripts/
 ├── test-e2e-docker.sh  ← pnpm test:e2e:docker
+├── update-linux-snapshots.sh ← pnpm test:e2e:update-ui:linux
 └── dokploy-deploy.sh   ← appel de l'API Dokploy (utilisé par la CI)
 .github/
 ├── actions/            ← étapes communes (Node + pnpm, Playwright)
@@ -284,9 +286,13 @@ captures sont gardées en cas d'échec ; le rapport HTML s'ouvre avec
   contre l'image ou un site déployé.
 - **Captures de référence** ([`e2e/ui.visual.spec.ts`](e2e/ui.visual.spec.ts)) : l'interface
   HTML seule, canvas masqué (la 3D n'est pas comparée au pixel). Le rendu des polices dépend
-  du système : les captures sont par plateforme (seules celles de macOS sont versionnées) et le
-  test est ignoré là où il n'y en a pas, donc en CI. Après une modification voulue de
-  l'interface ou de `content.ts` : `pnpm test:e2e:update-ui`.
+  du système : les captures sont par plateforme, `-darwin` pour macOS et `-linux` pour l'image
+  `mcr.microsoft.com/playwright:v<version>-noble`, dans laquelle tourne le job e2e de la CI. Le
+  test est ignoré là où il n'y a pas de capture, et le job docker l'exclut (`--grep-invert
+@visual`) : le runner n'a pas les polices de l'image. Après une modification voulue de
+  l'interface ou de `content.ts` : `pnpm test:e2e:update-ui` (macOS) et
+  `pnpm test:e2e:update-ui:linux` (Docker). En changeant de version de Playwright, mettre à jour
+  le tag de l'image dans `ci.yml` puis régénérer les captures Linux.
 - Les tests tournent avec `prefers-reduced-motion: reduce` (transitions instantanées) et le
   nouveau mode headless de Chromium (`channel: 'chromium'`).
 - **Sans GPU** (CI, conteneurs, et visiteurs dont le GPU est sur liste noire), le WebGL est rendu

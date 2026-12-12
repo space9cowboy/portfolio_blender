@@ -21,7 +21,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:docker": "bash scripts/test-e2e-docker.sh",
-    "test:e2e:update-ui": "playwright test --grep @visual --update-snapshots=all"
+    "test:e2e:update-ui": "playwright test --grep @visual --update-snapshots=all",
+    "test:e2e:update-ui:linux": "bash scripts/update-linux-snapshots.sh"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
